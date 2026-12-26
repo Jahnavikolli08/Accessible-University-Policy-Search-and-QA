@@ -103,83 +103,48 @@ function searchPolicies() {
 
 }
 
-
 // =====================================
-// 4. QUESTION AND ANSWER SYSTEM
+// 4. QUESTION AND ANSWER SYSTEM (Connected to Backend)
 // =====================================
 
-function askQuestion() {
+const API_BASE_URL = "http://127.0.0.1:5000";
 
-    const question = document
-        .getElementById("questionInput")
-        .value.toLowerCase().trim();
-
-    const answerBox =
-        document.getElementById("answerBox");
+async function askQuestion() {
+    const questionInput = document.getElementById("questionInput");
+    const answerBox = document.getElementById("answerBox");
+    const question = questionInput.value.trim();
 
     if (question === "") {
-
-        answerBox.textContent =
-            "Please enter your question.";
-
+        answerBox.textContent = "Please enter your question.";
         return;
     }
 
-    let answer = "";
+    answerBox.textContent = "Searching university policies...";
 
-    if (question.includes("attendance")) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/ask`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ question: question })
+        });
 
-        answer = policies.attendance.content;
+        const data = await response.json();
 
+        if (response.ok) {
+            answerBox.textContent = "Answer: " + (data.answer || data.message);
+        } else if (response.status === 503) {
+            // Backend working, waiting for Durga Prasad's NLP model
+            answerBox.textContent = "Status: " + data.message;
+        } else {
+            answerBox.textContent = "Error: " + (data.message || "Unable to fetch answer.");
+        }
+    } catch (error) {
+        answerBox.textContent = "Cannot connect to backend. Make sure Flask server is running.";
+        console.error("API Error:", error);
     }
-
-    else if (
-        question.includes("exam") ||
-        question.includes("examination")
-    ) {
-
-        answer = policies.exam.content;
-
-    }
-
-    else if (
-        question.includes("fee") ||
-        question.includes("payment")
-    ) {
-
-        answer = policies.fees.content;
-
-    }
-
-    else if (question.includes("scholarship")) {
-
-        answer = policies.scholarship.content;
-
-    }
-
-    else if (question.includes("hostel")) {
-
-        answer = policies.hostel.content;
-
-    }
-
-    else if (question.includes("leave")) {
-
-        answer = policies.leave.content;
-
-    }
-
-    else {
-
-        answer =
-            "Sorry, no matching answer found. Please check the official university policy.";
-
-    }
-
-    answerBox.textContent = "Answer: " + answer;
-
 }
-
 
 // =====================================
 // 5. ACCESSIBILITY - FONT SIZE
