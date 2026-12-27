@@ -13,7 +13,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 try:
-    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import SentenceTransformer # type: ignore
 except ImportError:  # Optional semantic upgrade
     SentenceTransformer = None
 
@@ -27,7 +27,7 @@ class Chunk:
 
 
 def extract_pdf_pages(pdf_path: Path) -> List[Tuple[int, str]]:
-    """Extract (page_number, cleaned_text) from a PDF."""
+    """Extract (page_number, cleaned_text) preserving line breaks for bullets & headings."""
     if not pdf_path.exists():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
@@ -35,14 +35,16 @@ def extract_pdf_pages(pdf_path: Path) -> List[Tuple[int, str]]:
     pages: List[Tuple[int, str]] = []
     for idx, page in enumerate(reader.pages, start=1):
         raw = page.extract_text() or ""
-        cleaned = re.sub(r"\s+", " ", raw).strip()
+        # Keep line breaks for clean sentence splitting, collapse only extra spaces/tabs
+        cleaned = re.sub(r"[ \t]+", " ", raw)
+        cleaned = re.sub(r"\n{2,}", "\n", cleaned).strip()
         if cleaned:
             pages.append((idx, cleaned))
     return pages
 
 
-def chunk_text(text: str, chunk_size: int = 600, overlap: int = 100) -> List[str]:
-    """Split text into overlapping character chunks at word boundaries."""
+def chunk_text(text: str, chunk_size: int = 600, overlap: int = 0) -> List[str]:
+    """Split text into chunks at word boundaries without duplicate overlap."""
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0.")
     if overlap < 0 or overlap >= chunk_size:
@@ -74,7 +76,7 @@ class DocumentSearchEngine:
         self.vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
         self.tfidf_matrix = None
 
-        self.embedder: Optional[SentenceTransformer] = None
+        self.embedder: Optional[object] = None
         self.embeddings: Optional[np.ndarray] = None
         if semantic_model:
             if SentenceTransformer is None:
@@ -166,11 +168,11 @@ class DocumentSearchEngine:
     def answer_retrieval(
         self,
         query: str,
-        top_k: int = 3,
+        top_k: int = 5,
         mode: str = "hybrid",
         alpha: float = 0.5,
     ) -> dict:
-        """Return top passages plus an extractive summary with page citations."""
+        """Return top passages plus a clean, accurate, deduplicated answer."""
         hits = self.search(query=query, top_k=top_k, mode=mode, alpha=alpha)
         if not hits:
             return {
@@ -180,22 +182,49 @@ class DocumentSearchEngine:
                 "matches": [],
             }
 
-        query_terms = {t for t in re.findall(r"\w+", query.lower()) if len(t) > 2}
+        # Ignore common question words so TF-IDF focuses on real keywords
+        stop = {
+            "what", "whats", "when", "where", "which", "who", "how",
+            "the", "is", "are", "for", "and", "with", "from"
+        }
+        query_terms = {
+            t for t in re.findall(r"\w+", query.lower())
+            if len(t) > 2 and t not in stop
+        }
+
         scored_sentences: List[Tuple[int, float, str, str, int]] = []
+        seen_normalized = set()
 
         for hit in hits:
             base_score = float(hit["score"])
-            sentences = re.split(r"(?<=[.!?])\s+", hit["excerpt"])
-            for sentence in sentences:
-                clean_sentence = sentence.strip()
-                if not clean_sentence:
+            text = hit["excerpt"]
+            text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"Avanthi Institute\s*\|\s*.*?Page\s*\d+", "", text, flags=re.IGNORECASE)
+
+            # Split on new lines, bullets, or sentence endings
+            parts = re.split(r"\n+|•\s*|(?<=[.!?])\s+", text)
+            for sentence in parts:
+                clean_sentence = re.sub(r"\s+", " ", sentence).strip(" -•|")
+                if len(clean_sentence) < 20:
                     continue
+
+                norm = re.sub(r"\W+", "", clean_sentence.lower())
+                if norm in seen_normalized or any(norm in s or s in norm for s in seen_normalized):
+                    continue
+
                 s_terms = set(re.findall(r"\w+", clean_sentence.lower()))
                 overlap = len(query_terms & s_terms)
+                # Boost sentences containing numbers/percentages (e.g., 75%, 40%, 65%)
+                has_numbers = 1 if re.search(
+                    r"\d+%|\d+\s*(marks|credits|weeks|cgpa)", clean_sentence.lower()
+                ) else 0
+
                 if overlap:
+                    seen_normalized.add(norm)
                     scored_sentences.append(
                         (
-                            overlap,
+                            overlap * 2 + has_numbers,
                             base_score,
                             clean_sentence,
                             hit["doc_name"],
@@ -207,10 +236,11 @@ class DocumentSearchEngine:
         top_sentences = scored_sentences[:3]
 
         if top_sentences:
-            summary = " ".join(item[2] for item in top_sentences)
+            summary = "\n".join(f"• {item[2]}" for item in top_sentences)
             citations = sorted({f"{item[3]} p.{item[4]}" for item in top_sentences})
         else:
-            summary = hits[0]["excerpt"]
+            fallback = re.sub(r"\s+", " ", hits[0]["excerpt"]).strip()
+            summary = f"• {fallback}"
             citations = [f"{hits[0]['doc_name']} p.{hits[0]['page']}"]
 
         return {
@@ -260,4 +290,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main() 
+    main()
