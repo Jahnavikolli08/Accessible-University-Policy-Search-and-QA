@@ -404,3 +404,50 @@ footer p {
     }
 
 }
+/* Mobile Phone View Fix (screens smaller than 768px) */
+@media (max-width: 768px) {
+    /* Overall layout side-by-side badulu top-to-bottom stack chestundi */
+    body, .app-container, .container, .layout {
+        display: flex !important;
+        flex-direction: column !important;
+        height: auto !important;
+        min-height: 100vh !important;
+        overflow-y: auto !important;
+    }
+
+    /* Sidebar full width ki vastundi */
+    .sidebar, aside {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        border-right: none !important;
+        border-bottom: 1px solid #2d3748;
+        padding: 15px !important;
+    }
+
+    /* Main chat area full width ki vastundi */
+    .main-content, .chat-area, .chat-container, main {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 15px !important;
+        margin-left: 0 !important;
+    }
+
+    /* College logo watermark phone screen size ki taggattu chinna ga */
+    .main-content::before, .chat-area::before {
+        width: 220px !important;
+        height: 220px !important;
+    }
+
+    /* Text readable ga & cut avvakunda */
+    h1, h2 {
+        font-size: 1.3rem !important;
+        word-wrap: break-word;
+    }
+
+    /* Input bar full width */
+    .input-container, .chat-input {
+        width: 100% !important;
+        padding: 10px !important;
+    }
+}
