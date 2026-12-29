@@ -11,10 +11,9 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 
 class DocumentSearchEngine:
-    def __init__(self, chunk_size: int = 120, overlap: int = 25) -> None:
-        self.chunk_size = chunk_size
-        self.overlap = overlap
-        self.chunks: List[Dict] = []
+    def __init__(self, min_score: float = 0.14) -> None:
+        self.min_score = min_score
+        self.sentences: List[Dict] = []
         self.vectorizer: TfidfVectorizer | None = None
         self.tfidf_matrix = None
         self._indexed_signature: Tuple[Tuple[str, float, int], ...] = ()
@@ -22,25 +21,22 @@ class DocumentSearchEngine:
     @staticmethod
     def _clean_text(text: str) -> str:
         text = text.replace("\x00", " ")
+        # Remove common PDF headers/footers noise
+        text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s+", " ", text)
         return text.strip()
 
-    def _split_into_chunks(self, text: str) -> List[str]:
-        words = text.split()
-        if not words:
-            return []
-        if len(words) <= self.chunk_size:
-            return [" ".join(words)]
-
-        chunks: List[str] = []
-        step = max(1, self.chunk_size - self.overlap)
-        for start in range(0, len(words), step):
-            chunk = " ".join(words[start : start + self.chunk_size]).strip()
-            if chunk:
-                chunks.append(chunk)
-            if start + self.chunk_size >= len(words):
-                break
-        return chunks
+    def _split_into_sentences(self, text: str) -> List[str]:
+        # Split on bullet symbols or sentence endings
+        raw_parts = re.split(r"(?:\s*[•●▪]\s+|\.\s+)", text)
+        result: List[str] = []
+        for part in raw_parts:
+            s = part.strip(" .•●▪-:")
+            # Keep meaningful sentences only (not tiny titles or giant blocks)
+            if 22 <= len(s) <= 280:
+                result.append(s)
+        return result
 
     def index_pdfs(self, pdf_files: Iterable[Path]) -> None:
         paths = sorted(Path(p) for p in pdf_files if Path(p).exists())
@@ -48,11 +44,10 @@ class DocumentSearchEngine:
             (str(p), p.stat().st_mtime, p.stat().st_size) for p in paths
         )
 
-        # Skip re-indexing if the exact same PDFs are already indexed
-        if signature == self._indexed_signature and self.chunks:
+        if signature == self._indexed_signature and self.sentences:
             return
 
-        new_chunks: List[Dict] = []
+        new_sentences: List[Dict] = []
         for pdf_path in paths:
             try:
                 reader = PdfReader(str(pdf_path))
@@ -61,10 +56,10 @@ class DocumentSearchEngine:
                     cleaned = self._clean_text(raw_text)
                     if not cleaned:
                         continue
-                    for chunk in self._split_into_chunks(cleaned):
-                        new_chunks.append(
+                    for sent in self._split_into_sentences(cleaned):
+                        new_sentences.append(
                             {
-                                "text": chunk,
+                                "text": sent,
                                 "filename": pdf_path.name,
                                 "page": page_idx,
                                 "citation": f"{pdf_path.name} (Page {page_idx})",
@@ -73,11 +68,11 @@ class DocumentSearchEngine:
             except Exception:
                 continue
 
-        self.chunks = new_chunks
+        self.sentences = new_sentences
         self._indexed_signature = signature
 
-        if self.chunks:
-            corpus = [c["text"] for c in self.chunks]
+        if self.sentences:
+            corpus = [s["text"] for s in self.sentences]
             self.vectorizer = TfidfVectorizer(
                 stop_words="english",
                 ngram_range=(1, 2),
@@ -89,11 +84,11 @@ class DocumentSearchEngine:
             self.tfidf_matrix = None
 
     def answer_retrieval(
-        self, query: str, top_k: int = 3, mode: str = "tfidf"
+        self, query: str, top_k: int = 4, mode: str = "tfidf"
     ) -> Dict:
-        if not self.chunks or self.vectorizer is None or self.tfidf_matrix is None:
+        if not self.sentences or self.vectorizer is None or self.tfidf_matrix is None:
             return {
-                "answer_draft": "No readable text found in uploaded PDFs.",
+                "answer_draft": "No readable text found in the uploaded policy PDF(s).",
                 "matches": [],
                 "citations": [],
             }
@@ -101,11 +96,11 @@ class DocumentSearchEngine:
         q_vec = self.vectorizer.transform([query])
         scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
 
-        # Slight boost for chunks containing numbers/percentages/marks
-        for i, chunk in enumerate(self.chunks):
+        # Slight boost for exact numeric rules (%, marks, credits, CGPA)
+        for i, item in enumerate(self.sentences):
             if scores[i] > 0 and re.search(
                 r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
-                chunk["text"],
+                item["text"],
                 flags=re.IGNORECASE,
             ):
                 scores[i] *= 1.15
@@ -113,17 +108,18 @@ class DocumentSearchEngine:
         top_indices = np.argsort(scores)[::-1]
         matches: List[Dict] = []
         citations: List[str] = []
-        seen_texts = set()
+        seen_norms = set()
 
         for idx in top_indices:
             score = float(scores[idx])
-            if score <= 0:
+            if score < self.min_score:
                 break
-            item = self.chunks[idx]
-            norm_text = item["text"].lower()
-            if norm_text in seen_texts:
+
+            item = self.sentences[idx]
+            norm_text = re.sub(r"[^a-z0-9]", "", item["text"].lower())[:60]
+            if norm_text in seen_norms:
                 continue
-            seen_texts.add(norm_text)
+            seen_norms.add(norm_text)
 
             matches.append(
                 {
@@ -142,7 +138,10 @@ class DocumentSearchEngine:
 
         if not matches:
             return {
-                "answer_draft": "No relevant policy section found for your question.",
+                "answer_draft": (
+                    "The requested information is not available in the provided policy PDF(s). "
+                    "Please check your question or upload the relevant document."
+                ),
                 "matches": [],
                 "citations": [],
             }
