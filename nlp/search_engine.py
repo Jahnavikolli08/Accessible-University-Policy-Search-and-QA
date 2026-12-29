@@ -21,7 +21,6 @@ class DocumentSearchEngine:
     @staticmethod
     def _clean_text(text: str) -> str:
         text = text.replace("\x00", " ")
-        # Remove common PDF headers/footers/disclaimer noise
         text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
         text = re.sub(
@@ -38,24 +37,21 @@ class DocumentSearchEngine:
         result: List[str] = []
         for part in raw_parts:
             s = part.strip(" .•●▪-:")
-            # Ignore junk/disclaimer lines
             if re.search(
                 r"(do not combine|infer rules not stated|website retrieval)",
                 s,
                 flags=re.IGNORECASE,
             ):
                 continue
-            if 22 <= len(s) <= 320:
+            # Minimum 45 chars so short headings like "Attendance Requirements" are skipped
+            if 45 <= len(s) <= 320:
                 result.append(s)
         return result
 
     @staticmethod
     def _format_snippet(text: str) -> str:
-        # Remove trailing standalone page number (e.g., "16-01-2027 4")
         text = re.sub(r"\s+\d{1,2}$", "", text.strip())
-        # Remove leading dash/em-dash
         text = re.sub(r"^[—–\-]\s*", "", text)
-        # Format holiday schedule lines cleanly
         text = re.sub(
             r"\s+(Holidays\s*[—–\-]\s*AY\s*\d{4}[-–]\d{2})",
             r"\n  \1",
@@ -66,7 +62,6 @@ class DocumentSearchEngine:
             r"\n  - \1",
             text,
         )
-        # Format promotion rules lines cleanly
         text = re.sub(
             r"\s+(II Year to III Year|III Year to IV Year|I Year to II Year)",
             r"\n  - \1",
@@ -132,14 +127,14 @@ class DocumentSearchEngine:
         q_vec = self.vectorizer.transform([query])
         scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
 
-        # Slight boost for exact numeric rules (%, marks, credits, CGPA)
+        # Strong boost for actual rule lines containing numbers/percentages/marks
         for i, item in enumerate(self.sentences):
             if scores[i] > 0 and re.search(
                 r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
                 item["text"],
                 flags=re.IGNORECASE,
             ):
-                scores[i] *= 1.15
+                scores[i] *= 1.6
 
         top_indices = np.argsort(scores)[::-1]
         matches: List[Dict] = []
