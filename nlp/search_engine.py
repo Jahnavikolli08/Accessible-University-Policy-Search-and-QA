@@ -9,6 +9,13 @@ from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+STOP_TERMS = {
+    "what", "is", "are", "the", "a", "an", "for", "of", "in", "to", "and",
+    "or", "on", "by", "with", "about", "how", "can", "will", "this", "that",
+    "say", "tell", "me", "give", "rule", "rules", "requirement", "requirements",
+    "minimum", "maximum",
+}
+
 
 class DocumentSearchEngine:
     def __init__(self, min_score: float = 0.14) -> None:
@@ -43,7 +50,6 @@ class DocumentSearchEngine:
                 flags=re.IGNORECASE,
             ):
                 continue
-            # Minimum 45 chars so short headings like "Attendance Requirements" are skipped
             if 45 <= len(s) <= 320:
                 result.append(s)
         return result
@@ -68,6 +74,11 @@ class DocumentSearchEngine:
             text,
         )
         return text.strip()
+
+    @staticmethod
+    def _topic_keywords(query: str) -> List[str]:
+        words = re.findall(r"[a-zA-Z]+", query.lower())
+        return [w for w in words if len(w) > 2 and w not in STOP_TERMS]
 
     def index_pdfs(self, pdf_files: Iterable[Path]) -> None:
         paths = sorted(Path(p) for p in pdf_files if Path(p).exists())
@@ -126,15 +137,28 @@ class DocumentSearchEngine:
 
         q_vec = self.vectorizer.transform([query])
         scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
+        topic_words = self._topic_keywords(query)
 
-        # Strong boost for actual rule lines containing numbers/percentages/marks
+        # Boost ONLY sentences that match the user's main topic word(s)
         for i, item in enumerate(self.sentences):
-            if scores[i] > 0 and re.search(
+            if scores[i] <= 0:
+                continue
+            text_low = item["text"].lower()
+            topic_hits = sum(1 for w in topic_words if w in text_low)
+
+            if topic_words and topic_hits == 0:
+                scores[i] *= 0.25  # Push unrelated sentences (like electives/12 credits) down
+                continue
+
+            if topic_hits > 0:
+                scores[i] *= 1.0 + (0.4 * topic_hits)
+
+            # Slight boost for numeric rules ONLY when topic matches
+            if re.search(
                 r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
-                item["text"],
-                flags=re.IGNORECASE,
+                text_low,
             ):
-                scores[i] *= 1.6
+                scores[i] *= 1.2
 
         top_indices = np.argsort(scores)[::-1]
         matches: List[Dict] = []
