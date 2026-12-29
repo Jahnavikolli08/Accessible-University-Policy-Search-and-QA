@@ -9,13 +9,6 @@ from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-STOP_TERMS = {
-    "what", "is", "are", "the", "a", "an", "for", "of", "in", "to", "and",
-    "or", "on", "by", "with", "about", "how", "can", "will", "this", "that",
-    "say", "tell", "me", "give", "rule", "rules", "requirement", "requirements",
-    "minimum", "maximum",
-}
-
 
 class DocumentSearchEngine:
     def __init__(self, min_score: float = 0.14) -> None:
@@ -28,57 +21,22 @@ class DocumentSearchEngine:
     @staticmethod
     def _clean_text(text: str) -> str:
         text = text.replace("\x00", " ")
+        # Remove common PDF headers/footers noise
         text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
-        text = re.sub(
-            r"Do not combine this document with other regulations.*",
-            "",
-            text,
-            flags=re.IGNORECASE,
-        )
         text = re.sub(r"\s+", " ", text)
         return text.strip()
 
     def _split_into_sentences(self, text: str) -> List[str]:
+        # Split on bullet symbols or sentence endings
         raw_parts = re.split(r"(?:\s*[•●▪]\s+|\.\s+)", text)
         result: List[str] = []
         for part in raw_parts:
             s = part.strip(" .•●▪-:")
-            if re.search(
-                r"(do not combine|infer rules not stated|website retrieval)",
-                s,
-                flags=re.IGNORECASE,
-            ):
-                continue
-            if 45 <= len(s) <= 320:
+            # Keep meaningful sentences only (not tiny titles or giant blocks)
+            if 22 <= len(s) <= 280:
                 result.append(s)
         return result
-
-    @staticmethod
-    def _format_snippet(text: str) -> str:
-        text = re.sub(r"\s+\d{1,2}$", "", text.strip())
-        text = re.sub(r"^[—–\-]\s*", "", text)
-        text = re.sub(
-            r"\s+(Holidays\s*[—–\-]\s*AY\s*\d{4}[-–]\d{2})",
-            r"\n  \1",
-            text,
-        )
-        text = re.sub(
-            r"\s+(Dussehra Holidays|Pongal Holidays|Summer Holidays)",
-            r"\n  - \1",
-            text,
-        )
-        text = re.sub(
-            r"\s+(II Year to III Year|III Year to IV Year|I Year to II Year)",
-            r"\n  - \1",
-            text,
-        )
-        return text.strip()
-
-    @staticmethod
-    def _topic_keywords(query: str) -> List[str]:
-        words = re.findall(r"[a-zA-Z]+", query.lower())
-        return [w for w in words if len(w) > 2 and w not in STOP_TERMS]
 
     def index_pdfs(self, pdf_files: Iterable[Path]) -> None:
         paths = sorted(Path(p) for p in pdf_files if Path(p).exists())
@@ -137,30 +95,15 @@ class DocumentSearchEngine:
 
         q_vec = self.vectorizer.transform([query])
         scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
-        topic_words = self._topic_keywords(query)
 
-        # Boost ONLY sentences that match the user's main topic word(s)
+        # Slight boost for exact numeric rules (%, marks, credits, CGPA)
         for i, item in enumerate(self.sentences):
-            if scores[i] <= 0:
-                continue
-            text_low = item["text"].lower()
-            topic_hits = sum(1 for w in topic_words if w in text_low)
-
-            if topic_words and topic_hits == 0:
-                scores[i] *= 0.25  # Push unrelated sentences down
-                continue
-
-            if topic_hits > 0:
-                scores[i] *= 1.0 + (0.4 * topic_hits)
-
-            # Strong boost for exact numeric rules (%, marks, credits, CGPA)
-            if re.search(
+            if scores[i] > 0 and re.search(
                 r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
-                text_low,
+                item["text"],
+                flags=re.IGNORECASE,
             ):
-                scores[i] *= 1.8
-            elif "as per college norms" in text_low:
-                scores[i] *= 0.5
+                scores[i] *= 1.15
 
         top_indices = np.argsort(scores)[::-1]
         matches: List[Dict] = []
@@ -178,10 +121,9 @@ class DocumentSearchEngine:
                 continue
             seen_norms.add(norm_text)
 
-            formatted_text = self._format_snippet(item["text"])
             matches.append(
                 {
-                    "text": formatted_text,
+                    "text": item["text"],
                     "filename": item["filename"],
                     "page": item["page"],
                     "score": round(score, 4),
