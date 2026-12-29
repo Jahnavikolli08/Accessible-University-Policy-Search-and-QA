@@ -1,154 +1,289 @@
 from __future__ import annotations
 
+import argparse
+import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Tuple
+from typing import Any, Iterable, List, Optional, Tuple
 
 import numpy as np
 from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+try:
+    from sentence_transformers import SentenceTransformer  # type: ignore
+except ImportError:  # Optional semantic upgrade
+    SentenceTransformer = None
+
+
+@dataclass
+class Chunk:
+    doc_name: str
+    page: int
+    chunk_id: int
+    text: str
+
+
+def extract_pdf_pages(pdf_path: Path) -> List[Tuple[int, str]]:
+    """Extract (page_number, cleaned_text) preserving line breaks for bullets & headings."""
+    if not pdf_path.exists():
+        raise FileNotFoundError(f"PDF not found: {pdf_path}")
+
+    reader = PdfReader(str(pdf_path))
+    pages: List[Tuple[int, str]] = []
+    for idx, page in enumerate(reader.pages, start=1):
+        raw = page.extract_text() or ""
+        cleaned = re.sub(r"[ \t]+", " ", raw)
+        cleaned = re.sub(r"\n{2,}", "\n", cleaned).strip()
+        if cleaned:
+            pages.append((idx, cleaned))
+    return pages
+
+
+def chunk_text(text: str, chunk_size: int = 600, overlap: int = 0) -> List[str]:
+    """Split text into chunks at word boundaries without duplicate overlap."""
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be greater than 0.")
+    if overlap < 0 or overlap >= chunk_size:
+        raise ValueError("overlap must be >= 0 and < chunk_size.")
+    if len(text) <= chunk_size:
+        return [text]
+
+    chunks: List[str] = []
+    start = 0
+    step = chunk_size - overlap
+    while start < len(text):
+        end = min(len(text), start + chunk_size)
+        if end < len(text):
+            split_at = text.rfind(" ", start + chunk_size // 2, end)
+            if split_at != -1:
+                end = split_at
+        piece = text[start:end].strip()
+        if piece:
+            chunks.append(piece)
+        if end >= len(text):
+            break
+        start += step
+    return chunks
+
 
 class DocumentSearchEngine:
-    def __init__(self, min_score: float = 0.14) -> None:
-        self.min_score = min_score
-        self.sentences: List[Dict] = []
-        self.vectorizer: TfidfVectorizer | None = None
+    def __init__(self, semantic_model: Optional[str] = None) -> None:
+        self.chunks: List[Chunk] = []
+        self.vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
         self.tfidf_matrix = None
-        self._indexed_signature: Tuple[Tuple[str, float, int], ...] = ()
 
-    @staticmethod
-    def _clean_text(text: str) -> str:
-        text = text.replace("\x00", " ")
-        # Remove common PDF headers/footers noise
-        text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
-        text = re.sub(r"\s+", " ", text)
-        return text.strip()
+        self.embedder: Any = None
+        self.embeddings: Optional[np.ndarray] = None
+        if semantic_model:
+            if SentenceTransformer is None:
+                raise RuntimeError(
+                    "Install 'sentence-transformers' to enable semantic search."
+                )
+            self.embedder = SentenceTransformer(semantic_model)
 
-    def _split_into_sentences(self, text: str) -> List[str]:
-        # Split on bullet symbols or sentence endings
-        raw_parts = re.split(r"(?:\s*[•●▪]\s+|\.\s+)", text)
-        result: List[str] = []
-        for part in raw_parts:
-            s = part.strip(" .•●▪-:")
-            # Keep meaningful sentences only (not tiny titles or giant blocks)
-            if 22 <= len(s) <= 280:
-                result.append(s)
-        return result
-
-    def index_pdfs(self, pdf_files: Iterable[Path]) -> None:
-        paths = sorted(Path(p) for p in pdf_files if Path(p).exists())
-        signature = tuple(
-            (str(p), p.stat().st_mtime, p.stat().st_size) for p in paths
-        )
-
-        if signature == self._indexed_signature and self.sentences:
-            return
-
-        new_sentences: List[Dict] = []
-        for pdf_path in paths:
-            try:
-                reader = PdfReader(str(pdf_path))
-                for page_idx, page in enumerate(reader.pages, start=1):
-                    raw_text = page.extract_text() or ""
-                    cleaned = self._clean_text(raw_text)
-                    if not cleaned:
-                        continue
-                    for sent in self._split_into_sentences(cleaned):
-                        new_sentences.append(
-                            {
-                                "text": sent,
-                                "filename": pdf_path.name,
-                                "page": page_idx,
-                                "citation": f"{pdf_path.name} (Page {page_idx})",
-                            }
+    def index_pdfs(self, pdf_paths: Iterable[Path]) -> None:
+        new_chunks: List[Chunk] = []
+        for path in pdf_paths:
+            pdf_path = Path(path)
+            for page_num, text in extract_pdf_pages(pdf_path):
+                for i, piece in enumerate(chunk_text(text)):
+                    new_chunks.append(
+                        Chunk(
+                            doc_name=pdf_path.name,
+                            page=page_num,
+                            chunk_id=i,
+                            text=piece,
                         )
-            except Exception:
-                continue
+                    )
 
-        self.sentences = new_sentences
-        self._indexed_signature = signature
+        if not new_chunks:
+            raise ValueError("No extractable text found in the provided PDFs.")
 
-        if self.sentences:
-            corpus = [s["text"] for s in self.sentences]
-            self.vectorizer = TfidfVectorizer(
-                stop_words="english",
-                ngram_range=(1, 2),
-                sublinear_tf=True,
+        self.chunks = new_chunks
+        corpus = [c.text for c in self.chunks]
+        self.tfidf_matrix = self.vectorizer.fit_transform(corpus)
+
+        if self.embedder is not None:
+            self.embeddings = self.embedder.encode(
+                corpus, normalize_embeddings=True, show_progress_bar=False
             )
-            self.tfidf_matrix = self.vectorizer.fit_transform(corpus)
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        mode: str = "hybrid",
+        alpha: float = 0.5,
+    ) -> List[dict]:
+        if not self.chunks or self.tfidf_matrix is None:
+            raise RuntimeError("Index documents first using index_pdfs().")
+        if mode not in {"tfidf", "semantic", "hybrid"}:
+            raise ValueError(f"Unsupported search mode: {mode}")
+        if not 0.0 <= alpha <= 1.0:
+            raise ValueError("alpha must be between 0.0 and 1.0.")
+
+        tfidf_scores = cosine_similarity(
+            self.vectorizer.transform([query]), self.tfidf_matrix
+        ).ravel()
+
+        if mode == "tfidf":
+            scores = tfidf_scores
         else:
-            self.vectorizer = None
-            self.tfidf_matrix = None
+            if self.embedder is None or self.embeddings is None:
+                raise RuntimeError(
+                    f"Mode '{mode}' requires a semantic_model passed to DocumentSearchEngine."
+                )
+            q_emb = self.embedder.encode(
+                [query], normalize_embeddings=True, show_progress_bar=False
+            )
+            sem_scores = (q_emb @ self.embeddings.T).ravel()
+            if mode == "semantic":
+                scores = sem_scores
+            else:
+                scores = (1.0 - alpha) * tfidf_scores + alpha * sem_scores
 
-    def answer_retrieval(
-        self, query: str, top_k: int = 4, mode: str = "tfidf"
-    ) -> Dict:
-        if not self.sentences or self.vectorizer is None or self.tfidf_matrix is None:
-            return {
-                "answer_draft": "No readable text found in the uploaded policy PDF(s).",
-                "matches": [],
-                "citations": [],
-            }
-
-        q_vec = self.vectorizer.transform([query])
-        scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
-
-        # Slight boost for exact numeric rules (%, marks, credits, CGPA)
-        for i, item in enumerate(self.sentences):
-            if scores[i] > 0 and re.search(
-                r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
-                item["text"],
-                flags=re.IGNORECASE,
-            ):
-                scores[i] *= 1.15
-
-        top_indices = np.argsort(scores)[::-1]
-        matches: List[Dict] = []
-        citations: List[str] = []
-        seen_norms = set()
-
+        k = min(max(1, top_k), len(self.chunks))
+        top_indices = np.argsort(scores)[::-1][:k]
+        results: List[dict] = []
         for idx in top_indices:
-            score = float(scores[idx])
-            if score < self.min_score:
-                break
-
-            item = self.sentences[idx]
-            norm_text = re.sub(r"[^a-z0-9]", "", item["text"].lower())[:60]
-            if norm_text in seen_norms:
-                continue
-            seen_norms.add(norm_text)
-
-            matches.append(
+            chunk = self.chunks[int(idx)]
+            results.append(
                 {
-                    "text": item["text"],
-                    "filename": item["filename"],
-                    "page": item["page"],
-                    "score": round(score, 4),
-                    "citation": item["citation"],
+                    "score": round(float(scores[int(idx)]), 4),
+                    "doc_name": chunk.doc_name,
+                    "page": chunk.page,
+                    "excerpt": chunk.text,
                 }
             )
-            if item["citation"] not in citations:
-                citations.append(item["citation"])
+        return results
 
-            if len(matches) >= top_k:
-                break
-
-        if not matches:
+    def answer_retrieval(
+        self,
+        query: str,
+        top_k: int = 5,
+        mode: str = "hybrid",
+        alpha: float = 0.5,
+    ) -> dict:
+        """Return top passages plus a clean, accurate, deduplicated answer."""
+        hits = self.search(query=query, top_k=top_k, mode=mode, alpha=alpha)
+        if not hits or float(hits[0]["score"]) < 0.14:
             return {
+                "query": query,
                 "answer_draft": (
                     "The requested information is not available in the provided policy PDF(s). "
                     "Please check your question or upload the relevant document."
                 ),
-                "matches": [],
                 "citations": [],
+                "matches": [],
             }
 
-        answer_draft = "\n\n".join(f"• {m['text']}" for m in matches)
-        return {
-            "answer_draft": answer_draft,
-            "matches": matches,
-            "citations": citations,
+        stop = {
+            "what", "whats", "when", "where", "which", "who", "how",
+            "the", "is", "are", "for", "and", "with", "from"
         }
+        query_terms = {
+            t for t in re.findall(r"\w+", query.lower())
+            if len(t) > 2 and t not in stop
+        }
+
+        scored_sentences: List[Tuple[int, float, str, str, int]] = []
+        seen_normalized = set()
+
+        for hit in hits:
+            base_score = float(hit["score"])
+            text = hit["excerpt"]
+            text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"Avanthi Institute\s*\|\s*.*?Page\s*\d+", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"Do not combine this document with other regulations.*", "", text, flags=re.IGNORECASE)
+
+            parts = re.split(r"\n+|•\s*|(?<=[.!?])\s+", text)
+            for sentence in parts:
+                clean_sentence = re.sub(r"\s+", " ", sentence).strip(" -•|")
+                if len(clean_sentence) < 20:
+                    continue
+
+                norm = re.sub(r"\W+", "", clean_sentence.lower())
+                if norm in seen_normalized or any(norm in s or s in norm for s in seen_normalized):
+                    continue
+
+                s_terms = set(re.findall(r"\w+", clean_sentence.lower()))
+                overlap = len(query_terms & s_terms)
+                has_numbers = 1 if re.search(
+                    r"\d+%|\d+\s*(marks|credits|weeks|cgpa)", clean_sentence.lower()
+                ) else 0
+
+                if overlap:
+                    seen_normalized.add(norm)
+                    scored_sentences.append(
+                        (
+                            overlap * 2 + has_numbers,
+                            base_score,
+                            clean_sentence,
+                            hit["doc_name"],
+                            hit["page"],
+                        )
+                    )
+
+        scored_sentences.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        top_sentences = scored_sentences[:3]
+
+        if top_sentences:
+            summary = "\n".join(f"• {item[2]}" for item in top_sentences)
+            citations = sorted({f"{item[3]} p.{item[4]}" for item in top_sentences})
+        else:
+            fallback = re.sub(r"\s+", " ", hits[0]["excerpt"]).strip()
+            summary = f"• {fallback}"
+            citations = [f"{hits[0]['doc_name']} p.{hits[0]['page']}"]
+
+        return {
+            "query": query,
+            "answer_draft": summary,
+            "citations": citations,
+            "matches": hits,
+        }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Search and retrieve answers from PDFs.")
+    parser.add_argument("pdfs", nargs="+", type=Path, help="Paths to PDF files")
+    parser.add_argument("--query", required=True, help="Search question or keywords")
+    parser.add_argument("--top-k", type=int, default=3)
+    parser.add_argument(
+        "--mode",
+        choices=["tfidf", "semantic", "hybrid"],
+        default="tfidf",
+        help="Use 'tfidf' for offline search or 'semantic'/'hybrid' with --model",
+    )
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.5,
+        help="Semantic weight in hybrid mode (0.0 to 1.0)",
+    )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Optional sentence-transformers model (e.g. all-MiniLM-L6-v2)",
+    )
+    args = parser.parse_args()
+
+    if args.mode in {"semantic", "hybrid"} and not args.model:
+        parser.error(f"--mode {args.mode} requires --model (or use --mode tfidf).")
+
+    engine = DocumentSearchEngine(semantic_model=args.model)
+    engine.index_pdfs(args.pdfs)
+    payload = engine.answer_retrieval(
+        query=args.query,
+        top_k=args.top_k,
+        mode=args.mode,
+        alpha=args.alpha,
+    )
+    print(json.dumps(payload, indent=2))
+
+
+if __name__ == "__main__":
+    main()
