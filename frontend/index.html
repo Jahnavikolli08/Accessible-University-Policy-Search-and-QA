@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>University Policy Q&amp;A Assistant</title>
@@ -82,9 +81,9 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      padding-bottom: 18px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--border-sidebar);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
 
     .brand-icon {
@@ -117,10 +116,10 @@
       background: var(--bg-sidebar-card);
       border: 1.5px dashed #3b4963;
       border-radius: 12px;
-      padding: 16px 12px;
+      padding: 14px 12px;
       text-align: center;
       transition: all 0.2s ease;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .upload-card:hover,
@@ -135,13 +134,13 @@
       align-items: center;
       gap: 6px;
       cursor: pointer;
-      padding: 8px 4px 12px;
+      padding: 6px 4px 10px;
       color: #cbd5e1;
       font-size: 0.78rem;
     }
 
     .upload-icon {
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       line-height: 1;
     }
 
@@ -155,43 +154,48 @@
 
     .btn-primary-full {
       width: 100%;
-      padding: 9px;
+      padding: 10px 12px;
       border: none;
-      border-radius: 8px;
-      background: var(--primary);
+      border-radius: 9px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
       color: #fff;
       font-weight: 600;
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: transform 0.12s, box-shadow 0.2s, opacity 0.2s;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
     }
 
-    .btn-primary-full:hover { background: var(--primary-hover); }
+    .btn-primary-full:hover {
+      background: linear-gradient(135deg, #4338ca, #4f46e5);
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.32);
+    }
+    .btn-primary-full:active { transform: scale(0.99); }
     .btn-primary-full:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    .upload-msg { margin-top: 8px; font-size: 0.74rem; }
-    .upload-msg.ok { color: #34d399; }
-    .upload-msg.err { color: #f87171; }
+    .upload-msg { margin-top: 8px; font-size: 0.74rem; font-weight: 500; }
+    .upload-msg.ok { color: #10b981; }
+    .upload-msg.err { color: #ef4444; }
 
     .policy-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      flex: 1;
-      min-height: 60px;
+      gap: 6px;
+      max-height: 130px;
+      overflow-y: auto;
     }
 
     .policy-item {
       background: var(--bg-sidebar-card);
       border: 1px solid var(--border-sidebar);
       border-radius: 8px;
-      padding: 9px 11px;
+      padding: 8px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
     }
 
     .policy-name { word-break: break-word; color: #e2e8f0; }
@@ -202,15 +206,99 @@
       border: 1px solid rgba(239, 68, 68, 0.3);
       border-radius: 6px;
       padding: 3px 7px;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       cursor: pointer;
       flex-shrink: 0;
     }
 
     .btn-delete:hover { background: rgba(239, 68, 68, 0.3); color: #fff; }
 
+    /* ---------- CHATGPT / GEMINI STYLE CHAT HISTORY ---------- */
+    .btn-new-chat {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px dashed #475569;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 8px;
+      text-align: left;
+      transition: background 0.15s, border-color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-new-chat:hover {
+      background: var(--bg-sidebar-card);
+      border-color: var(--primary);
+    }
+
+    .history-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-height: 80px;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s;
+    }
+    .history-item:hover {
+      background: var(--bg-sidebar-card);
+    }
+    .history-item.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .history-title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .btn-hist-act {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.74rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .btn-hist-act:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
     .sidebar-nav {
-      margin-top: 12px;
+      margin-top: auto;
       padding-top: 12px;
       border-top: 1px solid var(--border-sidebar);
       display: flex;
@@ -277,6 +365,13 @@
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
     }
 
     .topbar h2 { font-size: 1.05rem; font-weight: 700; }
@@ -519,58 +614,110 @@
     .btn-send:hover { background: var(--primary-hover); }
     .btn-send:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* ---------- MODALS (Auth & About) ---------- */
+    /* ---------- PROFESSIONAL MODALS (Auth & About) ---------- */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.6);
-      backdrop-filter: blur(4px);
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 1000;
+      z-index: 1200;
       padding: 20px;
     }
 
-    .modal-overlay.open { display: flex; }
+    .modal-overlay.open {
+      display: flex;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
 
     .modal {
       background: var(--bg-card);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       width: 100%;
-      max-width: 440px;
-      padding: 26px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      max-width: 420px;
+      padding: 32px 28px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
       position: relative;
+      animation: slideUp 0.22s ease-out;
     }
 
     .modal-close {
       position: absolute;
-      top: 14px;
+      top: 16px;
       right: 16px;
-      background: transparent;
-      border: none;
-      font-size: 1.3rem;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      font-size: 1.15rem;
+      line-height: 1;
       color: var(--text-muted);
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
     }
 
-    .modal h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
-    .modal p.sub { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 18px; line-height: 1.5; }
+    .modal-close:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .auth-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .auth-brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: #fff;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.3);
+    }
+
+    .modal h3 { font-size: 1.3rem; font-weight: 800; margin-bottom: 5px; letter-spacing: -0.02em; }
+    .modal p.sub { font-size: 0.84rem; color: var(--text-muted); line-height: 1.45; }
 
     .tabs {
       display: flex;
       background: var(--bg-main);
-      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
       padding: 4px;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
     }
 
     .tab-btn {
       flex: 1;
-      padding: 8px;
+      padding: 9px;
       border: none;
       border-radius: 8px;
       background: transparent;
@@ -578,27 +725,83 @@
       font-weight: 600;
       font-size: 0.84rem;
       cursor: pointer;
+      transition: all 0.18s;
     }
 
     .tab-btn.active {
       background: var(--bg-card);
       color: var(--primary);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
     }
 
-    .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 5px; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      pointer-events: none;
+    }
+
     .form-group input {
       width: 100%;
-      padding: 10px 12px;
+      padding: 11px 12px 11px 36px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--bg-main);
       color: var(--text);
       font-size: 0.9rem;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .form-group input:focus { border-color: var(--primary); }
+
+    .form-group input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+
+    .toggle-pwd {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .toggle-pwd:hover { color: var(--primary); }
+
+    .auth-footer-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .auth-footer-note a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .auth-footer-note a:hover { text-decoration: underline; }
 
     .about-list {
       list-style: none;
@@ -616,153 +819,149 @@
       border: 1px solid var(--border);
       border-radius: 8px;
     }
-    /* ---------- MOBILE RESPONSIVE FIX ---------- */
-   
-.mobile-menu-btn,
-.sidebar-overlay {
-  display: none;
-}
 
-/* ---------- CHATGPT / GEMINI STYLE MOBILE DRAWER ---------- */
-@media (max-width: 768px) {
-  html, body {
-    height: 100%;
-    overflow: hidden;
-  }
+    /* ---------- MOBILE RESPONSIVE DRAWER ---------- */
+    .mobile-menu-btn,
+    .sidebar-overlay {
+      display: none;
+    }
 
-  .app-shell {
-    position: relative;
-    height: 100dvh;
-    width: 100vw;
-  }
+    @media (max-width: 768px) {
+      html, body {
+        height: 100%;
+        overflow: hidden;
+      }
 
-  /* Sidebar hidden off-screen on the left */
-  .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100dvh;
-    width: 280px;
-    z-index: 1100;
-    transform: translateX(-100%);
-    transition: transform 0.28s ease;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-  }
+      .app-shell {
+        position: relative;
+        height: 100dvh;
+        width: 100vw;
+      }
 
-  .sidebar.open {
-    transform: translateX(0);
-  }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100dvh;
+        width: 285px;
+        z-index: 1100;
+        transform: translateX(-100%);
+        transition: transform 0.28s ease;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+      }
 
-  /* Dark backdrop when sidebar is open */
-  .sidebar-overlay.open {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.5);
-    z-index: 1050;
-  }
+      .sidebar.open {
+        transform: translateX(0);
+      }
 
-  /* Full-screen chat workspace */
-  .workspace {
-    width: 100%;
-    height: 100dvh;
-  }
+      .sidebar-overlay.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.5);
+        z-index: 1050;
+      }
 
-  .topbar {
-    height: 58px;
-    padding: 0 12px;
-    gap: 8px;
-  }
+      .workspace {
+        width: 100%;
+        height: 100dvh;
+      }
 
-  .topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
+      .topbar {
+        height: 58px;
+        padding: 0 12px;
+        gap: 8px;
+      }
 
-  .mobile-menu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--bg-main);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    width: 36px;
-    height: 36px;
-    font-size: 1.15rem;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
+      .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg-main);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        width: 36px;
+        height: 36px;
+        font-size: 1.15rem;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
 
-  .topbar h2 {
-    font-size: 0.96rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+      .topbar h2 {
+        font-size: 0.94rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
 
-  .topbar-sub {
-    display: none;
-  }
+      .topbar-sub {
+        display: none;
+      }
 
-  .topbar-actions {
-    gap: 5px;
-    flex-shrink: 0;
-  }
+      .topbar-actions {
+        gap: 5px;
+        flex-shrink: 0;
+      }
 
-  .icon-btn,
-  .btn-auth-top {
-    padding: 6px 8px;
-    font-size: 0.72rem;
-  }
+      .icon-btn,
+      .btn-auth-top {
+        padding: 6px 8px;
+        font-size: 0.7rem;
+      }
 
-  .chat-feed {
-    padding: 16px 14px;
-  }
+      .chat-feed {
+        padding: 16px 14px;
+      }
 
-  .empty-state h3 {
-    font-size: 1.3rem;
-  }
+      .empty-state h3 {
+        font-size: 1.28rem;
+      }
 
-  .empty-state p {
-    font-size: 0.86rem;
-    margin-bottom: 18px;
-  }
+      .empty-state p {
+        font-size: 0.86rem;
+        margin-bottom: 18px;
+      }
 
-  .chip {
-    font-size: 0.78rem;
-    padding: 8px 13px;
-  }
+      .chip {
+        font-size: 0.78rem;
+        padding: 8px 13px;
+      }
 
-  .composer-wrap {
-    padding: 10px 12px;
-  }
+      .composer-wrap {
+        padding: 10px 12px;
+      }
 
-  .composer {
-    padding: 5px 6px 5px 12px;
-    gap: 6px;
-  }
+      .composer {
+        padding: 5px 6px 5px 12px;
+        gap: 6px;
+      }
 
-  .composer input {
-    font-size: 0.9rem;
-  }
+      .composer input {
+        font-size: 0.9rem;
+      }
 
-  .btn-mic {
-    width: 36px;
-    height: 36px;
-  }
+      .btn-mic {
+        width: 36px;
+        height: 36px;
+      }
 
-  .btn-send {
-    padding: 8px 14px;
-    font-size: 0.82rem;
-  }
-}
+      .btn-send {
+        padding: 8px 14px;
+        font-size: 0.82rem;
+      }
+
+      .modal {
+        padding: 26px 20px 22px;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="app-shell">
+    <!-- Mobile Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
     <!-- Left Sidebar -->
     <aside class="sidebar">
       <div class="brand">
@@ -790,6 +989,10 @@
         <li style="font-size: 0.76rem; color: #94a3b8;">Loading documents...</li>
       </ul>
 
+      <div class="section-label">Chat History</div>
+      <button class="btn-new-chat" onclick="startNewChat()">+ New Chat</button>
+      <ul class="history-list" id="historyList"></ul>
+
       <div class="sidebar-nav">
         <button class="nav-btn" onclick="openModal('aboutModal')">ℹ️ About This App</button>
         <button class="nav-btn" id="sidebarAuthBtn" onclick="openModal('authModal')">🔐 Sign In / Sign Up</button>
@@ -804,14 +1007,17 @@
     <!-- Main Workspace -->
     <main class="workspace">
       <header class="topbar">
-        <div>
-          <h2>Academic Policy Search</h2>
-          <div class="topbar-sub">Source-grounded answers with page-level PDF citations</div>
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Open menu">☰</button>
+          <div>
+            <h2>Academic Policy Search</h2>
+            <div class="topbar-sub">Source-grounded answers with page-level PDF citations</div>
+          </div>
         </div>
         <div class="topbar-actions">
           <button class="icon-btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
           <button class="icon-btn" onclick="exportChat()" title="Download chat as .txt">⬇️ Export</button>
-          <button class="icon-btn" onclick="clearChat()">Clear Chat</button>
+          <button class="icon-btn" onclick="clearChat()">Clear</button>
           <button class="btn-auth-top" id="topAuthBtn" onclick="openModal('authModal')">Sign In</button>
         </div>
       </header>
@@ -833,34 +1039,55 @@
     </main>
   </div>
 
-  <!-- AUTH MODAL -->
+  <!-- PROFESSIONAL AUTH MODAL -->
   <div class="modal-overlay" id="authModal">
     <div class="modal">
-      <button class="modal-close" onclick="closeModal('authModal')">&times;</button>
-      <h3 id="authTitle">Welcome Back</h3>
-      <p class="sub">Sign in or create an account to personalize your session.</p>
+      <button class="modal-close" onclick="closeModal('authModal')" aria-label="Close">&times;</button>
+
+      <div class="auth-brand">
+        <div class="auth-brand-icon">PQ</div>
+        <h3 id="authTitle">Welcome Back</h3>
+        <p class="sub" id="authSub">Sign in to save your chats and ask policy questions.</p>
+      </div>
 
       <div class="tabs">
         <button class="tab-btn active" id="tabSignIn" onclick="switchAuthTab('signin')">Sign In</button>
-        <button class="tab-btn" id="tabSignUp" onclick="switchAuthTab('signup')">Sign Up</button>
+        <button class="tab-btn" id="tabSignUp" onclick="switchAuthTab('signup')">Create Account</button>
       </div>
 
       <form id="authForm" onsubmit="handleAuth(event)">
         <div class="form-group" id="nameGroup" style="display:none;">
           <label for="authName">Full Name</label>
-          <input type="text" id="authName" placeholder="e.g., Priya Sharma" />
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input type="text" id="authName" placeholder="e.g., K. Jahnavi" autocomplete="name" />
+          </div>
         </div>
+
         <div class="form-group">
-          <label for="authEmail">Email Address</label>
-          <input type="email" id="authEmail" required placeholder="you@university.edu" />
+          <label for="authEmail">University Email</label>
+          <div class="input-wrap">
+            <span class="input-icon">✉️</span>
+            <input type="email" id="authEmail" required placeholder="you@avanthi.edu.in" autocomplete="email" />
+          </div>
         </div>
+
         <div class="form-group">
           <label for="authPassword">Password</label>
-          <input type="password" id="authPassword" required minlength="4" placeholder="Enter password" />
+          <div class="input-wrap">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="authPassword" required minlength="4" placeholder="Enter your password" autocomplete="current-password" />
+            <button type="button" class="toggle-pwd" onclick="togglePasswordVisibility()">Show</button>
+          </div>
         </div>
-        <button type="submit" class="btn-primary-full" id="authSubmitBtn">Sign In</button>
+
+        <button type="submit" class="btn-primary-full" id="authSubmitBtn" style="margin-top:4px; padding:12px;">Sign In</button>
         <div id="authMsg" class="upload-msg" style="text-align:center;"></div>
       </form>
+
+      <div class="auth-footer-note" id="authFooterNote">
+        New here? <a onclick="switchAuthTab('signup')">Create an account</a>
+      </div>
     </div>
   </div>
 
@@ -892,7 +1119,8 @@
     const themeBtn = document.getElementById("themeBtn");
 
     let authMode = "signin";
-    let chatHistory = JSON.parse(localStorage.getItem("pq_chat_history") || "[]");
+    let sessions = JSON.parse(localStorage.getItem("pq_sessions") || "[]");
+    let currentSessionId = localStorage.getItem("pq_current_session") || null;
 
     /* ---------- DARK / LIGHT MODE ---------- */
     function applyTheme(theme) {
@@ -908,6 +1136,12 @@
 
     applyTheme(localStorage.getItem("pq_theme") || "light");
 
+    /* ---------- MOBILE SIDEBAR TOGGLE ---------- */
+    function toggleSidebar() {
+      document.querySelector(".sidebar").classList.toggle("open");
+      document.getElementById("sidebarOverlay").classList.toggle("open");
+    }
+
     /* ---------- MODALS ---------- */
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
@@ -918,14 +1152,32 @@
       });
     });
 
-    /* ---------- AUTH (LocalStorage Accounts) ---------- */
+    /* ---------- AUTH (Professional UI + LocalStorage Accounts) ---------- */
+    function togglePasswordVisibility() {
+      const pwdInput = document.getElementById("authPassword");
+      const btn = document.querySelector(".toggle-pwd");
+      if (pwdInput.type === "password") {
+        pwdInput.type = "text";
+        btn.textContent = "Hide";
+      } else {
+        pwdInput.type = "password";
+        btn.textContent = "Show";
+      }
+    }
+
     function switchAuthTab(mode) {
       authMode = mode;
       document.getElementById("tabSignIn").classList.toggle("active", mode === "signin");
       document.getElementById("tabSignUp").classList.toggle("active", mode === "signup");
       document.getElementById("nameGroup").style.display = mode === "signup" ? "block" : "none";
-      document.getElementById("authTitle").textContent = mode === "signup" ? "Create Account" : "Welcome Back";
+      document.getElementById("authTitle").textContent = mode === "signup" ? "Create Your Account" : "Welcome Back";
+      document.getElementById("authSub").textContent = mode === "signup"
+        ? "Get started with saved chats and policy Q&A."
+        : "Sign in to save your chats and ask policy questions.";
       document.getElementById("authSubmitBtn").textContent = mode === "signup" ? "Create Account" : "Sign In";
+      document.getElementById("authFooterNote").innerHTML = mode === "signup"
+        ? `Already have an account? <a onclick="switchAuthTab('signin')">Sign in</a>`
+        : `New here? <a onclick="switchAuthTab('signup')">Create an account</a>`;
       document.getElementById("authMsg").textContent = "";
     }
 
@@ -942,7 +1194,7 @@
         topAuthBtn.style.display = "none";
         sidebarAuthBtn.style.display = "none";
       } else {
-        statusText.innerHTML = `<span class="status-dot"></span>Guest Mode`;
+        statusText.innerHTML = `<span class="status-dot" style="background:#94a3b8;"></span>Guest Mode`;
         logoutBtn.style.display = "none";
         topAuthBtn.style.display = "inline-block";
         sidebarAuthBtn.style.display = "flex";
@@ -961,7 +1213,7 @@
 
       if (authMode === "signup") {
         if (!name) {
-          authMsg.textContent = "Please enter your name.";
+          authMsg.textContent = "Please enter your full name.";
           authMsg.classList.add("err");
           return;
         }
@@ -1028,13 +1280,8 @@
         questionInput.focus();
       };
 
-      recognition.onerror = () => {
-        stopVoiceUI();
-      };
-
-      recognition.onend = () => {
-        stopVoiceUI();
-      };
+      recognition.onerror = () => { stopVoiceUI(); };
+      recognition.onend = () => { stopVoiceUI(); };
 
       recognition.start();
     }
@@ -1045,7 +1292,85 @@
       questionInput.placeholder = "Ask a question or click the mic to speak...";
     }
 
-    /* ---------- CHAT LOGIC + PERSISTENCE + COPY + EXPORT ---------- */
+    /* ---------- CHAT SESSIONS (NEW, RENAME, DELETE, EXPORT) ---------- */
+    function saveSessions() {
+      localStorage.setItem("pq_sessions", JSON.stringify(sessions));
+      if (currentSessionId) {
+        localStorage.setItem("pq_current_session", currentSessionId);
+      }
+    }
+
+    function getCurrentSession() {
+      let session = sessions.find(s => s.id === currentSessionId);
+      if (!session) {
+        session = { id: "s_" + Date.now(), title: "New Chat", messages: [] };
+        sessions.unshift(session);
+        currentSessionId = session.id;
+        saveSessions();
+      }
+      return session;
+    }
+
+    function renderHistorySidebar() {
+      const list = document.getElementById("historyList");
+      if (!list) return;
+      if (!sessions.length) {
+        list.innerHTML = `<li style="font-size:0.74rem; color:#94a3b8; padding:4px 6px;">No chats yet.</li>`;
+        return;
+      }
+      list.innerHTML = sessions.map(s => `
+        <li class="history-item ${s.id === currentSessionId ? "active" : ""}" onclick="switchSession('${s.id}')">
+          <span class="history-title" title="${escapeHTML(s.title)}">${escapeHTML(s.title)}</span>
+          <span class="history-actions">
+            <button class="btn-hist-act" onclick="renameSession(event, '${s.id}')" title="Rename">✏️</button>
+            <button class="btn-hist-act" onclick="deleteSession(event, '${s.id}')" title="Delete">🗑️</button>
+          </span>
+        </li>
+      `).join("");
+    }
+
+    function startNewChat() {
+      const newSess = { id: "s_" + Date.now(), title: "New Chat", messages: [] };
+      sessions.unshift(newSess);
+      currentSessionId = newSess.id;
+      saveSessions();
+      renderHistorySidebar();
+      renderSavedHistory();
+      if (window.innerWidth <= 768) toggleSidebar();
+    }
+
+    function switchSession(id) {
+      currentSessionId = id;
+      saveSessions();
+      renderHistorySidebar();
+      renderSavedHistory();
+      if (window.innerWidth <= 768) toggleSidebar();
+    }
+
+    function renameSession(e, id) {
+      e.stopPropagation();
+      const s = sessions.find(item => item.id === id);
+      if (!s) return;
+      const newName = prompt("Rename chat:", s.title);
+      if (newName && newName.trim()) {
+        s.title = newName.trim();
+        saveSessions();
+        renderHistorySidebar();
+      }
+    }
+
+    function deleteSession(e, id) {
+      e.stopPropagation();
+      if (!confirm("Delete this chat?")) return;
+      sessions = sessions.filter(item => item.id !== id);
+      if (currentSessionId === id) {
+        currentSessionId = sessions.length ? sessions[0].id : null;
+      }
+      saveSessions();
+      renderHistorySidebar();
+      renderSavedHistory();
+    }
+
     const emptyStateHTML = `
       <div class="empty-state" id="emptyState">
         <h3>What policy would you like to check?</h3>
@@ -1059,27 +1384,25 @@
       </div>
     `;
 
-    function saveHistory() {
-      localStorage.setItem("pq_chat_history", JSON.stringify(chatHistory));
-    }
-
     function renderSavedHistory() {
       chatFeed.innerHTML = "";
-      if (!chatHistory.length) {
+      const session = getCurrentSession();
+      if (!session.messages.length) {
         chatFeed.innerHTML = emptyStateHTML;
         return;
       }
-      chatHistory.forEach(item => {
+      session.messages.forEach(item => {
         appendMessageDOM(item.role, item.content, item.citations || []);
       });
     }
 
     function exportChat() {
-      if (!chatHistory.length) {
+      const session = getCurrentSession();
+      if (!session.messages.length) {
         alert("No chat history to export yet.");
         return;
       }
-      const lines = chatHistory.map(m => {
+      const lines = session.messages.map(m => {
         const speaker = m.role === "user" ? "YOU" : "POLICY ASSISTANT";
         const src = (m.citations && m.citations.length) ? `\nSources: ${m.citations.join(", ")}` : "";
         return `${speaker}:\n${m.content}${src}\n`;
@@ -1088,7 +1411,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "policy-qa-chat.txt";
+      a.download = `${session.title.replace(/\s+/g, "_")}.txt`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -1103,8 +1426,11 @@
     }
 
     function clearChat() {
-      chatHistory = [];
-      saveHistory();
+      const session = getCurrentSession();
+      session.messages = [];
+      session.title = "New Chat";
+      saveSessions();
+      renderHistorySidebar();
       chatFeed.innerHTML = emptyStateHTML;
       questionInput.focus();
     }
@@ -1160,13 +1486,29 @@
     }
 
     async function askQuestion() {
+      // Sign-in gate: user must be signed in before sending a message
+      const user = JSON.parse(localStorage.getItem("pq_current_user") || "null");
+      if (!user) {
+        openModal("authModal");
+        const authMsg = document.getElementById("authMsg");
+        authMsg.className = "upload-msg err";
+        authMsg.textContent = "Please sign in or create an account to ask questions.";
+        return;
+      }
+
       const question = questionInput.value.trim();
       if (!question) return;
 
+      const session = getCurrentSession();
+      if (session.messages.length === 0 && session.title === "New Chat") {
+        session.title = question.length > 28 ? question.slice(0, 28) + "..." : question;
+        renderHistorySidebar();
+      }
+
       questionInput.value = "";
       appendMessageDOM("user", question);
-      chatHistory.push({ role: "user", content: question, citations: [] });
-      saveHistory();
+      session.messages.push({ role: "user", content: question, citations: [] });
+      saveSessions();
 
       askBtn.disabled = true;
       askBtn.textContent = "Searching...";
@@ -1184,22 +1526,22 @@
         if (!res.ok || data.status !== "success") {
           const errMsg = data.message || "Unable to fetch answer.";
           appendMessageDOM("bot", errMsg);
-          chatHistory.push({ role: "bot", content: errMsg, citations: [] });
-          saveHistory();
+          session.messages.push({ role: "bot", content: errMsg, citations: [] });
+          saveSessions();
           return;
         }
 
         const rawAnswer = (data.answer || "No relevant answer found.").split("\n\nSources:")[0];
         const citations = data.citations || [];
         appendMessageDOM("bot", rawAnswer, citations);
-        chatHistory.push({ role: "bot", content: rawAnswer, citations });
-        saveHistory();
+        session.messages.push({ role: "bot", content: rawAnswer, citations });
+        saveSessions();
       } catch (err) {
         loadingRow.remove();
         const errMsg = "Could not connect to the backend server.";
         appendMessageDOM("bot", errMsg);
-        chatHistory.push({ role: "bot", content: errMsg, citations: [] });
-        saveHistory();
+        session.messages.push({ role: "bot", content: errMsg, citations: [] });
+        saveSessions();
       } finally {
         askBtn.disabled = false;
         askBtn.textContent = "Ask";
@@ -1208,7 +1550,6 @@
     }
 
     /* ---------- PDF UPLOAD & LIST ---------- */
-
     const dropZone = document.getElementById("dropZone");
     const selectedFileName = document.getElementById("selectedFileName");
 
@@ -1320,13 +1661,9 @@
         .replace(/"/g, "&quot;");
     }
 
+    renderHistorySidebar();
     renderSavedHistory();
     loadPolicies();
-    /* ---------- MOBILE SIDEBAR TOGGLE ---------- */
-    function toggleSidebar() {
-      document.querySelector(".sidebar").classList.toggle("open");
-      document.getElementById("sidebarOverlay").classList.toggle("open");
-    }
   </script>
 </body>
 </html>
