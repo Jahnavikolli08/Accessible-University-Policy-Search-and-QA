@@ -21,22 +21,58 @@ class DocumentSearchEngine:
     @staticmethod
     def _clean_text(text: str) -> str:
         text = text.replace("\x00", " ")
-        # Remove common PDF headers/footers noise
+        # Remove common PDF headers/footers/disclaimer noise
         text = re.sub(r"Website retrieval note:.*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"Source note:.*", "", text, flags=re.IGNORECASE)
+        text = re.sub(
+            r"Do not combine this document with other regulations.*",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
         text = re.sub(r"\s+", " ", text)
         return text.strip()
 
     def _split_into_sentences(self, text: str) -> List[str]:
-        # Split on bullet symbols or sentence endings
         raw_parts = re.split(r"(?:\s*[•●▪]\s+|\.\s+)", text)
         result: List[str] = []
         for part in raw_parts:
             s = part.strip(" .•●▪-:")
-            # Keep meaningful sentences only (not tiny titles or giant blocks)
-            if 22 <= len(s) <= 280:
+            # Ignore junk/disclaimer lines
+            if re.search(
+                r"(do not combine|infer rules not stated|website retrieval)",
+                s,
+                flags=re.IGNORECASE,
+            ):
+                continue
+            if 22 <= len(s) <= 320:
                 result.append(s)
         return result
+
+    @staticmethod
+    def _format_snippet(text: str) -> str:
+        # Remove trailing standalone page number (e.g., "16-01-2027 4")
+        text = re.sub(r"\s+\d{1,2}$", "", text.strip())
+        # Remove leading dash/em-dash
+        text = re.sub(r"^[—–\-]\s*", "", text)
+        # Format holiday schedule lines cleanly
+        text = re.sub(
+            r"\s+(Holidays\s*[—–\-]\s*AY\s*\d{4}[-–]\d{2})",
+            r"\n  \1",
+            text,
+        )
+        text = re.sub(
+            r"\s+(Dussehra Holidays|Pongal Holidays|Summer Holidays)",
+            r"\n  - \1",
+            text,
+        )
+        # Format promotion rules lines cleanly
+        text = re.sub(
+            r"\s+(II Year to III Year|III Year to IV Year|I Year to II Year)",
+            r"\n  - \1",
+            text,
+        )
+        return text.strip()
 
     def index_pdfs(self, pdf_files: Iterable[Path]) -> None:
         paths = sorted(Path(p) for p in pdf_files if Path(p).exists())
@@ -121,9 +157,10 @@ class DocumentSearchEngine:
                 continue
             seen_norms.add(norm_text)
 
+            formatted_text = self._format_snippet(item["text"])
             matches.append(
                 {
-                    "text": item["text"],
+                    "text": formatted_text,
                     "filename": item["filename"],
                     "page": item["page"],
                     "score": round(score, 4),
