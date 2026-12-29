@@ -147,18 +147,20 @@ class DocumentSearchEngine:
             topic_hits = sum(1 for w in topic_words if w in text_low)
 
             if topic_words and topic_hits == 0:
-                scores[i] *= 0.25  # Push unrelated sentences (like electives/12 credits) down
+                scores[i] *= 0.25  # Push unrelated sentences down
                 continue
 
             if topic_hits > 0:
                 scores[i] *= 1.0 + (0.4 * topic_hits)
 
-            # Slight boost for numeric rules ONLY when topic matches
+            # Strong boost for exact numeric rules (%, marks, credits, CGPA)
             if re.search(
                 r"\b\d+\s*(%|percent|marks|credits|cgpa|days|hours)\b",
                 text_low,
             ):
-                scores[i] *= 1.2
+                scores[i] *= 1.8
+            elif "as per college norms" in text_low:
+                scores[i] *= 0.5
 
         top_indices = np.argsort(scores)[::-1]
         matches: List[Dict] = []
